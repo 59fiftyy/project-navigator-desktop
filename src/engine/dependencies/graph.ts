@@ -1,7 +1,7 @@
 import type { CodeIntelligence, DependencyEdge } from "./types";
 
 /** Direct importers and imports are separate from transitive change impact. */
-export function directConnections(edges: DependencyEdge[], path: string): Set<string> {
+export function directConnections(edges: readonly DependencyEdge[], path: string): Set<string> {
   const neighbors = new Set<string>();
   for (const edge of edges) {
     if (edge.source === path) neighbors.add(edge.target);
@@ -24,7 +24,7 @@ export function isHighlightedConnection(
 }
 
 /** Reverse dependency traversal: all files potentially affected by a change. */
-export function impactedFiles(edges: DependencyEdge[], path: string): Set<string> {
+export function impactedFiles(edges: readonly DependencyEdge[], path: string): Set<string> {
   const reverse = new Map<string, string[]>();
   for (const edge of edges) {
     const sources = reverse.get(edge.target);

@@ -1,11 +1,11 @@
 # Current update
 
-- [ ] Replace Dashboard map preview with expandable full file tree; keep only TopBar Re-analyze.
-- [ ] Add confirmed, real documentation deletion with incremental refresh and regression tests.
-- [ ] Stabilize dependency selection and highlight both connection directions.
-- [ ] Add switchable complete project hierarchy graph with no inventory truncation.
-- [ ] Add concise explanations for graph types, insights and impact.
-- [ ] Run regression tests and exercise updated UI flows.
+- [x] Replace Dashboard map preview with expandable full file tree; keep only TopBar Re-analyze.
+- [x] Add confirmed, real documentation deletion with incremental refresh and regression tests.
+- [x] Stabilize dependency selection and highlight both connection directions.
+- [x] Add switchable complete project hierarchy graph with no inventory truncation.
+- [x] Add concise explanations for graph types, insights and impact.
+- [x] Run regression tests and exercise updated UI flows: 28 tests; repeated graph selection, full structure, confirmed/cancelled real disk deletion without rescanning, Dashboard tree and compact viewport verified through a test-only IPC adapter.
 
 - [x] Fix custom documentation discovery and immediate refresh.
 - [x] Show explicit task totals, five open tasks, expandable list, content-sized panel.
