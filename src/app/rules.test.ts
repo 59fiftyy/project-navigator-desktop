@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ProjectContext } from "@/engine";
-import { resolveDocuments, targetPath } from "./documentation";
+import { documentDisplayName, resolveDocuments, targetPath } from "./documentation";
 import { buildContextBrief, estimateTokens } from "./contextBrief";
 import { readTheme } from "./theme";
 
@@ -14,6 +14,11 @@ function context(docs: { path: string; name: string; content: string }[]): Proje
 }
 
 describe("documentation rules", () => {
+  it("keeps 30-character names and shortens longer names after 28 characters", () => {
+    expect(documentDisplayName("a".repeat(30))).toBe("a".repeat(30));
+    expect(documentDisplayName("a".repeat(31))).toBe(`${"a".repeat(28)}...`);
+    expect(documentDisplayName("😀".repeat(31))).toBe(`${"😀".repeat(28)}...`);
+  });
   it("lists README.md last", () => {
     const docs = resolveDocuments(context([]));
     expect(docs[docs.length - 1]?.section.fileName).toBe("README.md");

@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { GraphLayoutControl } from "./GraphLayoutControl";
+import type { GraphLayout } from "./graphLayout";
 
 const DependencyGraph = lazy(() => import("./DependencyGraph"));
 const StructureGraph = lazy(() => import("./StructureGraph"));
@@ -92,6 +94,7 @@ export default function IntelligencePane({
   const intelligence = context.codeIntelligence;
   const [selected, setSelected] = useState<string | null>(null);
   const [graphType, setGraphType] = useState("dependencies");
+  const [layout, setLayout] = useState<GraphLayout>("horizontal");
   const [query, setQuery] = useState("");
   const fullStructure = mode === "graph" && graphType === "structure";
   useEffect(() => {
@@ -161,23 +164,32 @@ export default function IntelligencePane({
       </div>
       {mode === "graph" ? (
         <div className="border-b border-border px-6 py-3">
-          <Tabs value={graphType} onValueChange={setGraphType}>
-            <TabsList aria-label="Graph type">
-              <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
-              <TabsTrigger value="structure">Full project structure</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Tabs value={graphType} onValueChange={setGraphType}>
+              <TabsList aria-label="Graph type">
+                <TabsTrigger value="dependencies">Dependencies</TabsTrigger>
+                <TabsTrigger value="structure">Full project structure</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <GraphLayoutControl value={layout} onChange={setLayout} />
+          </div>
           <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
             {fullStructure
-              ? "Folders connect to the files and folders they contain, across all languages. Expand a folder or use Expand all to see every scanned item. Search dims nonmatching items; no files are removed. Generated and excluded folders are not scanned."
+              ? "All scanned folders start expanded. Lines show which folder contains each item, not code dependencies. Click folders to collapse or expand them. Search only dims items; generated and excluded folders are outside the scan."
               : "Arrows point from a JS/TS file to the file it imports. Select a file to highlight its imports, importers and potential downstream impact. Drag the background to pan; use zoom controls to inspect connections. Search dims nonmatching files without removing them."}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            Horizontal wraps large branches across the width; Vertical follows levels from top to
+            bottom; Compact grid groups every item in a space-saving grid. Drag to pan, scroll or
+            pinch to zoom, and use Fit view to see the whole graph.
           </p>
         </div>
       ) : (
         <p className="border-b border-border px-6 py-3 text-xs leading-relaxed text-muted-foreground">
-          Insights help you identify widely used files and review files with no detected importers.
-          Select a file to see its direct relationships and which files might be affected by a
-          change. Results cover static JS/TS imports; analysis gaps are listed separately.
+          Before changing a file, use Core components to find shared code and select it to see which
+          files depend on it. When cleaning up, review Potential orphans as candidates to
+          investigate — not a safe-to-delete list. The side panel shows the review scope of a
+          change, not guaranteed breakage. Only detected static JS/TS imports are covered.
         </p>
       )}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_280px] max-lg:grid-cols-[minmax(0,1fr)_240px]">
@@ -190,6 +202,7 @@ export default function IntelligencePane({
                   selected={selected}
                   onSelect={setSelected}
                   query={query}
+                  layout={layout}
                 />
               ) : intelligence ? (
                 <DependencyGraph
@@ -197,15 +210,12 @@ export default function IntelligencePane({
                   selected={selected}
                   onSelect={setSelected}
                   query={query}
+                  layout={layout}
                 />
               ) : null}
             </Suspense>
           ) : (
             <>
-              <p className="border-b border-border px-4 py-3 text-xs text-muted-foreground">
-                Potential orphans have no detected incoming imports. Entry points are excluded; this
-                is not proof of unused code.
-              </p>
               <div className="flex min-h-0 flex-1 divide-x divide-border max-xl:flex-col max-xl:divide-x-0 max-xl:divide-y">
                 <FileList
                   title="Core components"

@@ -3,7 +3,12 @@ import { toast } from "sonner";
 
 import { useProject } from "@/app/projectStore";
 import { relativePath } from "@/app/projectInsights";
-import { resolveDocuments, targetPath, type ResolvedDocument } from "@/app/documentation";
+import {
+  documentDisplayName,
+  resolveDocuments,
+  targetPath,
+  type ResolvedDocument,
+} from "@/app/documentation";
 import { buildContextBrief, estimateTokens, formatTokens } from "@/app/contextBrief";
 import { copyText } from "@/lib/clipboard";
 import { openPath } from "@/platform/desktopService";
@@ -207,11 +212,13 @@ export function DocumentationScreen() {
                   isActive ? "bg-selected" : "hover:bg-hover",
                 )}
               >
-                <span className="flex items-center gap-2 font-semibold">
+                <span className="flex min-w-0 items-center gap-2 font-semibold">
                   <span
                     className={cn("size-1.5 shrink-0 rounded-full", marked ? "bg-signal" : "")}
                   />
-                  {doc.section.fileName}
+                  <span title={doc.section.fileName} className="min-w-0 truncate">
+                    {documentDisplayName(doc.section.fileName)}
+                  </span>
                 </span>
                 <span className="text-[13px] text-muted-foreground">
                   {doc.content === null ? "missing" : ""}

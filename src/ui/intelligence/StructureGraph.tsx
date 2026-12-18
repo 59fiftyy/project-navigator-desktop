@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/app/theme";
 import { cn } from "@/lib/utils";
 import { allDirectoryPaths } from "./structureModel";
+import type { GraphLayout } from "./graphLayout";
 
 type StructureNode = Node<{
   label: string;
@@ -25,6 +26,7 @@ type StructureNode = Node<{
   files: number;
   selected: boolean;
   dimmed: boolean;
+  vertical: boolean;
 }>;
 
 function StructureGraphNode({ data }: NodeProps<StructureNode>) {
@@ -39,7 +41,7 @@ function StructureGraphNode({ data }: NodeProps<StructureNode>) {
         data.dimmed && "opacity-30",
       )}
     >
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} />
       <Icon
         className={cn("size-4 shrink-0", data.directory ? "text-signal" : "text-muted-foreground")}
       />
@@ -51,7 +53,7 @@ function StructureGraphNode({ data }: NodeProps<StructureNode>) {
             : "file"}
         </span>
       </span>
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} />
     </div>
   );
 }
@@ -74,11 +76,13 @@ export default function StructureGraph({
   selected,
   onSelect,
   query,
+  layout,
 }: {
   root: ProjectNode;
   selected: string | null;
   onSelect: (path: string | null) => void;
   query: string;
+  layout: GraphLayout;
 }) {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState<Set<string>>(() => allDirectoryPaths(root));
@@ -110,6 +114,7 @@ export default function StructureGraph({
 
   useEffect(() => {
     setError(null);
+    setPositions(null);
     const worker = new Worker(new URL("./graphLayout.worker.ts", import.meta.url), {
       type: "module",
     });
@@ -125,9 +130,10 @@ export default function StructureGraph({
       paths: graph.items.map((item) => item.path),
       edges: graph.edges,
       hierarchy: true,
+      layout,
     });
     return () => worker.terminate();
-  }, [graph]);
+  }, [graph, layout]);
 
   const needle = query.trim().toLowerCase();
   const nodes = useMemo<StructureNode[]>(
@@ -147,9 +153,10 @@ export default function StructureGraph({
             files: counts.get(item.path) ?? 0,
             selected: selected === item.path,
             dimmed: Boolean(needle && !item.name.toLowerCase().includes(needle)),
+            vertical: layout === "vertical",
           },
         })),
-    [graph.items, positions, root, expanded, counts, selected, needle],
+    [graph.items, positions, root, expanded, counts, selected, needle, layout],
   );
   const edges = useMemo(
     () =>
@@ -210,6 +217,10 @@ export default function StructureGraph({
           }}
           onPaneClick={() => onSelect(null)}
           fitView
+          fitViewOptions={{ padding: 0.15 }}
+          zoomOnScroll
+          zoomOnPinch
+          preventScrolling
           minZoom={0.01}
           maxZoom={2}
           onlyRenderVisibleElements

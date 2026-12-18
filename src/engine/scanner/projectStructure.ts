@@ -6,19 +6,23 @@ export interface ProjectNode {
 }
 
 export function buildProjectStructure(rootPath: string, files: string[]): ProjectNode {
+  // Native Windows folder selection uses backslashes; scanned files use slashes.
+  const normalizedRoot = rootPath.replace(/\\/g, "/").replace(/\/+$/, "");
+  const prefix = `${normalizedRoot}/`;
   const root: ProjectNode = {
-    name: rootPath.split("/").filter(Boolean).pop() ?? "Project",
-    path: rootPath,
+    name: normalizedRoot.split("/").filter(Boolean).pop() ?? "Project",
+    path: normalizedRoot || "/",
     type: "directory",
     children: [],
   };
 
   for (const filePath of files) {
-    if (!filePath.startsWith(rootPath)) {
+    const normalizedFile = filePath.replace(/\\/g, "/");
+    if (!normalizedFile.startsWith(prefix)) {
       continue;
     }
 
-    const relativePath = filePath.slice(rootPath.length).replace(/^\/+/, "");
+    const relativePath = normalizedFile.slice(prefix.length);
 
     if (!relativePath) {
       continue;
@@ -26,7 +30,7 @@ export function buildProjectStructure(rootPath: string, files: string[]): Projec
 
     const parts = relativePath.split("/");
     let currentNode = root;
-    let currentPath = rootPath;
+    let currentPath = normalizedRoot;
 
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];

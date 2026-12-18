@@ -82,6 +82,12 @@ export interface ResolvedDocument {
 /** Folder Atlas creates its own documentation files in. */
 export const ATLAS_DOCS_FOLDER = "Atlas";
 
+/** Display-only shortening: never alter the actual filename or write target. */
+export function documentDisplayName(name: string): string {
+  const characters = Array.from(name);
+  return characters.length > 30 ? `${characters.slice(0, 28).join("")}...` : name;
+}
+
 /**
  * Directory a new documentation file is created in. Atlas always writes the
  * files it creates into a dedicated `Atlas/` folder inside the project, so it

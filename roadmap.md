@@ -1,5 +1,10 @@
 # Current update
 
+- [x] Bound long document names without changing filenames; full name remains available.
+- [x] Fix Windows path mismatch in the complete scanned structure and canonical scanner paths.
+- [x] Add three layouts to both graphs, defaulting to balanced horizontal; retain every node.
+- [x] Clarify practical Insights usage; 39 tests and changed-file lint pass. Browser checks exercised all six graph/layout combinations, full Windows-path inventory through a test-only real-file IPC adapter, selection highlighting, collapse/expand, zoom, and bounded document labels. Native Windows/Linux packaging remains unverified.
+
 - [x] Replace Dashboard map preview with expandable full file tree; keep only TopBar Re-analyze.
 - [x] Add confirmed, real documentation deletion with incremental refresh and regression tests.
 - [x] Stabilize dependency selection and highlight both connection directions.

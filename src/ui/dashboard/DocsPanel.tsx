@@ -21,7 +21,12 @@ import { toast } from "sonner";
 
 import type { ProjectContext } from "@/engine";
 import { useProject } from "@/app/projectStore";
-import { documentationDirectory, resolveDocuments, targetPath } from "@/app/documentation";
+import {
+  documentDisplayName,
+  documentationDirectory,
+  resolveDocuments,
+  targetPath,
+} from "@/app/documentation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Panel } from "./Panel";
@@ -152,8 +157,13 @@ export function DocsPanel({
             )}
           >
             <Icon className={cn("size-4", missing ? "text-muted-foreground" : "text-signal")} />
-            <div className="min-w-0">
-              <p className="truncate text-[13px] font-medium text-foreground">{fileName}</p>
+            <div className="w-full min-w-0">
+              <p
+                title={fileName}
+                className="w-full truncate text-[13px] font-medium text-foreground"
+              >
+                {documentDisplayName(fileName)}
+              </p>
               <p className="line-clamp-2 text-xs text-muted-foreground">
                 {missing ? "Missing · click to create" : description}
               </p>

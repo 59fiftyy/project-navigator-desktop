@@ -10,7 +10,8 @@ function deriveProjectName(path: string): string {
 }
 
 export async function scanProject(path: string, fs: ProjectFileSystem): Promise<ProjectInfo> {
-  const filePaths = await fs.scanDirectory(path);
+  const filePaths = (await fs.scanDirectory(path)).map((file) => file.replace(/\\/g, "/"));
+  path = path.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
 
   const files: ProjectFile[] = filePaths.map((filePath) => {
     const name = filePath.split("/").pop() ?? filePath;

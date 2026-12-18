@@ -18,6 +18,7 @@ import {
 } from "@/engine/dependencies/graph";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/app/theme";
+import type { GraphLayout } from "./graphLayout";
 
 type FileNode = Node<{
   label: string;
@@ -28,6 +29,7 @@ type FileNode = Node<{
   highlighted: boolean;
   dimmed: boolean;
   active: boolean;
+  vertical: boolean;
 }>;
 
 function FileGraphNode({ data }: NodeProps<FileNode>) {
@@ -41,12 +43,12 @@ function FileGraphNode({ data }: NodeProps<FileNode>) {
         data.dimmed && "opacity-30",
       )}
     >
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} />
       <span className="truncate font-mono text-xs text-foreground">{data.label}</span>
       <span className="text-[10px] text-muted-foreground">
         {data.incoming} incoming · {data.outgoing} outgoing
       </span>
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} />
     </div>
   );
 }
@@ -57,11 +59,13 @@ export default function DependencyGraph({
   selected,
   onSelect,
   query,
+  layout,
 }: {
   intelligence: CodeIntelligence;
   selected: string | null;
   onSelect: (path: string | null) => void;
   query: string;
+  layout: GraphLayout;
 }) {
   const { theme } = useTheme();
   const [positions, setPositions] = useState<Map<string, { x: number; y: number }> | null>(null);
@@ -83,9 +87,10 @@ export default function DependencyGraph({
     worker.postMessage({
       paths: intelligence.nodes.map((node) => node.path),
       edges: intelligence.edges,
+      layout,
     });
     return () => worker.terminate();
-  }, [intelligence.nodes, intelligence.edges]);
+  }, [intelligence.nodes, intelligence.edges, layout]);
 
   const graphKey = useMemo(
     () => JSON.stringify([intelligence.nodes.map((node) => node.path), intelligence.edges]),
@@ -114,6 +119,7 @@ export default function DependencyGraph({
           label: node.path.split("/").pop() ?? node.path,
           core: node.incoming >= 3,
           active: selected === node.path,
+          vertical: layout === "vertical",
           highlighted: affected.has(node.path) || direct.has(node.path),
           dimmed: Boolean(
             (selected &&
@@ -124,7 +130,7 @@ export default function DependencyGraph({
           ),
         },
       })),
-    [intelligence.nodes, positions, selected, affected, direct, query],
+    [intelligence.nodes, positions, selected, affected, direct, query, layout],
   );
   const edges = useMemo(
     () =>
@@ -163,6 +169,10 @@ export default function DependencyGraph({
       onNodeClick={(_, node) => onSelect(node.id)}
       onPaneClick={() => onSelect(null)}
       fitView
+      fitViewOptions={{ padding: 0.15 }}
+      zoomOnScroll
+      zoomOnPinch
+      preventScrolling
       minZoom={0.01}
       maxZoom={2}
       onlyRenderVisibleElements
