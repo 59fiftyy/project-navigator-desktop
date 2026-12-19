@@ -1,4 +1,6 @@
-import { FolderOpen, RotateCw, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FolderOpen, RotateCw, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
 
 import { useProject } from "@/app/projectStore";
 import { documentationCount } from "@/app/projectInsights";
@@ -8,6 +10,22 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import {
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
+import {
+  uninstallAvailability,
+  uninstallApplication,
+  type UninstallAvailability,
+} from "@/platform/desktopService";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -21,12 +39,94 @@ function Row({ label, value }: { label: string; value: string }) {
 export function SettingsScreen() {
   const { context, projectPath, desktop, lastAnalyzedAt, chooseProject, reanalyze, clearProject } =
     useProject();
+  const [installation, setInstallation] = useState<UninstallAvailability | null>(null);
+  const [uninstalling, setUninstalling] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (desktop)
+      void uninstallAvailability()
+        .then((value) => {
+          if (!cancelled) setInstallation(value);
+        })
+        .catch(() => {
+          if (!cancelled)
+            setInstallation({
+              available: false,
+              explanation:
+                "Could not check the installation. Use your system's application manager to remove Atlas.",
+            });
+        });
+    return () => {
+      cancelled = true;
+    };
+  }, [desktop]);
+
+  const uninstall = async () => {
+    if (uninstalling || !installation?.available) return;
+    setUninstalling(true);
+    try {
+      await uninstallApplication();
+    } catch (error) {
+      toast.error(
+        typeof error === "string"
+          ? error
+          : error instanceof Error
+            ? error.message
+            : "Could not start the uninstaller.",
+      );
+    } finally {
+      setUninstalling(false);
+    }
+  };
 
   return (
     <div className="pb-12">
       <ScreenHeader title="Settings" description="Project and runtime information" />
 
       <div className="max-w-2xl space-y-5 px-8 py-6">
+        <Card className="gap-3 py-5">
+          <CardHeader className="px-5">
+            <CardTitle className="text-sm font-medium">Application</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 px-5">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {!desktop
+                ? "Uninstall is available only in the installed desktop app, not the browser preview."
+                : (installation?.explanation ?? "Checking installation…")}
+            </p>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={!installation?.available || uninstalling}
+                >
+                  <Trash2 className="size-4" />
+                  Uninstall Atlas
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Uninstall Atlas?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Atlas will close and open the Windows uninstaller. You can cancel there. This
+                    action does not delete your project folders; review any removal options offered
+                    by the uninstaller.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={() => void uninstall()}
+                  >
+                    Open uninstaller
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </CardContent>
+        </Card>
         <Card className="gap-3 py-5">
           <CardHeader className="px-5">
             <CardTitle className="text-sm font-medium">Current project</CardTitle>

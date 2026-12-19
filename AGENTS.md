@@ -18,3 +18,4 @@
 - Dependency graph layout runs in a dedicated worker with Dagre; React Flow renders visible elements and the complete file tree remains independently virtualized to keep large projects usable.
 - Full structure graphs use the scanned ProjectNode tree and linear hierarchy layout in a worker, keeping containment distinct from dependency analysis and retaining every scanned file.
 - Documentation deletion goes through ProjectFileSystem to a single-file native command and incremental documentation refresh, never a recursive delete or full analysis.
+- Native fullscreen and uninstall go through desktopService and Tauri commands; uninstall only launches the installed Windows uninstaller, never direct application-directory deletion, to preserve OS ownership and project safety.

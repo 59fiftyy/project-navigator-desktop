@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GraphLayoutControl } from "./GraphLayoutControl";
 import type { GraphLayout } from "./graphLayout";
+import { GraphWorkspace } from "./GraphWorkspace";
 
 const DependencyGraph = lazy(() => import("./DependencyGraph"));
 const StructureGraph = lazy(() => import("./StructureGraph"));
@@ -95,6 +96,7 @@ export default function IntelligencePane({
   const [selected, setSelected] = useState<string | null>(null);
   const [graphType, setGraphType] = useState("dependencies");
   const [layout, setLayout] = useState<GraphLayout>("horizontal");
+  const [spacing, setSpacing] = useState(100);
   const [query, setQuery] = useState("");
   const fullStructure = mode === "graph" && graphType === "structure";
   useEffect(() => {
@@ -141,7 +143,7 @@ export default function IntelligencePane({
     }
   };
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <GraphWorkspace enabled={mode === "graph"}>
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-6 py-3">
         <div className="relative w-64 max-w-full">
           <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -171,7 +173,12 @@ export default function IntelligencePane({
                 <TabsTrigger value="structure">Full project structure</TabsTrigger>
               </TabsList>
             </Tabs>
-            <GraphLayoutControl value={layout} onChange={setLayout} />
+            <GraphLayoutControl
+              value={layout}
+              onChange={setLayout}
+              spacing={spacing}
+              onSpacingChange={setSpacing}
+            />
           </div>
           <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
             {fullStructure
@@ -180,8 +187,9 @@ export default function IntelligencePane({
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Horizontal wraps large branches across the width; Vertical follows levels from top to
-            bottom; Compact grid groups every item in a space-saving grid. Drag to pan, scroll or
-            pinch to zoom, and use Fit view to see the whole graph.
+            bottom; Compact grid groups every item in a grid; Circular arranges items in rings.
+            Spacing moves nodes closer together or farther apart without changing zoom. Fit view
+            fits the graph; Full screen fills your screen. Press Esc to exit full screen.
           </p>
         </div>
       ) : (
@@ -203,6 +211,7 @@ export default function IntelligencePane({
                   onSelect={setSelected}
                   query={query}
                   layout={layout}
+                  spacing={spacing}
                 />
               ) : intelligence ? (
                 <DependencyGraph
@@ -211,6 +220,7 @@ export default function IntelligencePane({
                   onSelect={setSelected}
                   query={query}
                   layout={layout}
+                  spacing={spacing}
                 />
               ) : null}
             </Suspense>
@@ -317,6 +327,6 @@ export default function IntelligencePane({
           ) : null}
         </aside>
       </div>
-    </div>
+    </GraphWorkspace>
   );
 }

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ReactFlow,
   Background,
-  Controls,
   Position,
   MarkerType,
   Handle,
@@ -18,7 +17,8 @@ import {
 } from "@/engine/dependencies/graph";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/app/theme";
-import type { GraphLayout } from "./graphLayout";
+import { spreadPositions, type GraphLayout } from "./graphLayout";
+import { GraphControls } from "./GraphWorkspace";
 
 type FileNode = Node<{
   label: string;
@@ -60,12 +60,14 @@ export default function DependencyGraph({
   onSelect,
   query,
   layout,
+  spacing,
 }: {
   intelligence: CodeIntelligence;
   selected: string | null;
   onSelect: (path: string | null) => void;
   query: string;
   layout: GraphLayout;
+  spacing: number;
 }) {
   const { theme } = useTheme();
   const [positions, setPositions] = useState<Map<string, { x: number; y: number }> | null>(null);
@@ -106,12 +108,22 @@ export default function DependencyGraph({
     () => (selected ? impactedFiles(intelligence.edges, selected) : new Set<string>()),
     [intelligence.edges, selected],
   );
+  const spread = useMemo(
+    () =>
+      new Map(
+        spreadPositions(
+          [...(positions ?? [])].map(([path, point]) => ({ path, ...point })),
+          spacing,
+        ).map(({ path, x, y }) => [path, { x, y }]),
+      ),
+    [positions, spacing],
+  );
   const nodes = useMemo<FileNode[]>(
     () =>
       intelligence.nodes.map((node) => ({
         id: node.path,
         type: "file",
-        position: positions?.get(node.path) ?? { x: 0, y: 0 },
+        position: spread.get(node.path) ?? { x: 0, y: 0 },
         selected: selected === node.path,
         draggable: false,
         data: {
@@ -130,7 +142,7 @@ export default function DependencyGraph({
           ),
         },
       })),
-    [intelligence.nodes, positions, selected, affected, direct, query, layout],
+    [intelligence.nodes, spread, selected, affected, direct, query, layout],
   );
   const edges = useMemo(
     () =>
@@ -182,7 +194,7 @@ export default function DependencyGraph({
       proOptions={{ hideAttribution: true }}
     >
       <Background />
-      <Controls showInteractive={false} />
+      <GraphControls />
     </ReactFlow>
   );
 }

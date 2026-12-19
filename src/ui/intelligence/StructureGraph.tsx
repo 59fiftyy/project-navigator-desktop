@@ -1,13 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  ReactFlow,
-  Background,
-  Controls,
-  Position,
-  Handle,
-  type NodeProps,
-  type Node,
-} from "@xyflow/react";
+import { ReactFlow, Background, Position, Handle, type NodeProps, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { File, Folder, FolderOpen } from "lucide-react";
 
@@ -16,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/app/theme";
 import { cn } from "@/lib/utils";
 import { allDirectoryPaths } from "./structureModel";
-import type { GraphLayout } from "./graphLayout";
+import { spreadPositions, type GraphLayout } from "./graphLayout";
+import { GraphControls } from "./GraphWorkspace";
 
 type StructureNode = Node<{
   label: string;
@@ -77,12 +70,14 @@ export default function StructureGraph({
   onSelect,
   query,
   layout,
+  spacing,
 }: {
   root: ProjectNode;
   selected: string | null;
   onSelect: (path: string | null) => void;
   query: string;
   layout: GraphLayout;
+  spacing: number;
 }) {
   const { theme } = useTheme();
   const [expanded, setExpanded] = useState<Set<string>>(() => allDirectoryPaths(root));
@@ -136,6 +131,16 @@ export default function StructureGraph({
   }, [graph, layout]);
 
   const needle = query.trim().toLowerCase();
+  const spread = useMemo(
+    () =>
+      new Map(
+        spreadPositions(
+          [...(positions ?? [])].map(([path, point]) => ({ path, ...point })),
+          spacing,
+        ).map(({ path, x, y }) => [path, { x, y }]),
+      ),
+    [positions, spacing],
+  );
   const nodes = useMemo<StructureNode[]>(
     () =>
       graph.items
@@ -143,7 +148,7 @@ export default function StructureGraph({
         .map((item) => ({
           id: item.path,
           type: "item",
-          position: positions?.get(item.path) ?? { x: 0, y: 0 },
+          position: spread.get(item.path) ?? { x: 0, y: 0 },
           draggable: false,
           data: {
             label: item === root ? item.name || "project" : item.name,
@@ -156,7 +161,7 @@ export default function StructureGraph({
             vertical: layout === "vertical",
           },
         })),
-    [graph.items, positions, root, expanded, counts, selected, needle, layout],
+    [graph.items, positions, spread, root, expanded, counts, selected, needle, layout],
   );
   const edges = useMemo(
     () =>
@@ -230,7 +235,7 @@ export default function StructureGraph({
           proOptions={{ hideAttribution: true }}
         >
           <Background />
-          <Controls showInteractive={false} />
+          <GraphControls />
         </ReactFlow>
       )}
     </div>

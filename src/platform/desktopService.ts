@@ -25,3 +25,16 @@ export async function revealInFileManager(path: string): Promise<void> {
 export async function openPath(path: string): Promise<void> {
   await invokeDesktop("open_path", { path });
 }
+
+/** Returns the previous fullscreen state so the graph can restore it on exit. */
+export async function setWindowFullscreen(fullscreen: boolean): Promise<boolean> {
+  return await invokeDesktop("set_graph_fullscreen", { fullscreen });
+}
+
+export type UninstallAvailability = { available: boolean; explanation: string };
+export async function uninstallAvailability(): Promise<UninstallAvailability> {
+  return await invokeDesktop("uninstall_availability", {});
+}
+export async function uninstallApplication(): Promise<void> {
+  await invokeDesktop("uninstall_application", {});
+}

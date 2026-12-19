@@ -528,6 +528,67 @@ async fn git_pull(path: String) -> Result<String, String> {
     .await
 }
 
+/// Graph fullscreen uses the real native window, not just a maximized canvas.
+#[tauri::command]
+fn set_graph_fullscreen(window: tauri::WebviewWindow, fullscreen: bool) -> Result<bool, String> {
+    let previous = window.is_fullscreen().map_err(|error| error.to_string())?;
+    window.set_fullscreen(fullscreen).map_err(|error| error.to_string())?;
+    Ok(previous)
+}
+
+#[derive(serde::Serialize)]
+struct UninstallAvailability {
+    available: bool,
+    explanation: String,
+}
+
+/// NSIS installs uninstall.exe beside the application. Never accept a path
+/// from the frontend or recursively delete anything as an uninstall shortcut.
+#[cfg(any(target_os = "windows", test))]
+fn installed_uninstaller(executable: &Path) -> Option<std::path::PathBuf> {
+    let candidate = executable.parent()?.join("uninstall.exe");
+    let metadata = fs::symlink_metadata(&candidate).ok()?;
+    if metadata.file_type().is_file() { Some(candidate) } else { None }
+}
+
+#[tauri::command]
+fn uninstall_availability() -> UninstallAvailability {
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    {
+        if std::env::current_exe().ok().and_then(|exe| installed_uninstaller(&exe)).is_some() {
+            return UninstallAvailability { available: true, explanation: "Opens the installed Windows uninstaller and closes Atlas. Review the uninstaller's choices before continuing. Atlas does not delete your project folders.".into() };
+        }
+    }
+    let explanation = if cfg!(debug_assertions) {
+        "Uninstall is unavailable in a development build. Use an installed Windows setup version, or your system's application manager."
+    } else if cfg!(target_os = "windows") {
+        "No installed uninstaller was found. Remove Atlas through Windows Settings → Apps → Installed apps."
+    } else if cfg!(target_os = "linux") {
+        "On Linux, remove a packaged Atlas installation using your software manager. For AppImage, close Atlas and remove the AppImage file. Atlas never deletes itself or your project folders."
+    } else {
+        "Remove Atlas through your operating system's application manager. In-app uninstall is available for installed Windows setup versions."
+    };
+    UninstallAvailability { available: false, explanation: explanation.into() }
+}
+
+#[tauri::command]
+async fn uninstall_application(_app: tauri::AppHandle) -> Result<(), String> {
+    #[cfg(all(target_os = "windows", not(debug_assertions)))]
+    {
+        blocking_task(|| {
+            let executable = std::env::current_exe().map_err(|error| error.to_string())?;
+            let uninstaller = installed_uninstaller(&executable).ok_or("No installed Windows uninstaller was found.")?;
+            // Interactive, never silent. Exit only after a successful process launch.
+            std::process::Command::new(uninstaller).spawn().map_err(|error| format!("Could not start the uninstaller: {error}"))?;
+            Ok(())
+        }).await?;
+        _app.exit(0);
+        return Ok(());
+    }
+    #[cfg(not(all(target_os = "windows", not(debug_assertions))))]
+    Err(uninstall_availability().explanation)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -541,6 +602,9 @@ pub fn run() {
             delete_file,
             reveal_in_file_manager,
             open_path,
+            set_graph_fullscreen,
+            uninstall_availability,
+            uninstall_application,
             git_is_repository,
             git_status,
             git_remote_url,
@@ -556,6 +620,28 @@ pub fn run() {
 mod tests {
     use super::*;
     use std::time::Instant;
+
+    #[test]
+    fn uninstall_only_finds_regular_installed_uninstaller() {
+        let dir = temp_dir("uninstaller");
+        let executable = dir.join("atlas.exe");
+        assert!(installed_uninstaller(&executable).is_none());
+        fs::create_dir(dir.join("uninstall.exe")).unwrap();
+        assert!(installed_uninstaller(&executable).is_none());
+        fs::remove_dir(dir.join("uninstall.exe")).unwrap();
+        fs::write(dir.join("uninstall.exe"), "test only; never executed").unwrap();
+        assert_eq!(installed_uninstaller(&executable), Some(dir.join("uninstall.exe")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn uninstall_refuses_symlink() {
+        let dir = temp_dir("uninstaller-link");
+        let other = dir.join("other");
+        fs::write(&other, "test").unwrap();
+        std::os::unix::fs::symlink(&other, dir.join("uninstall.exe")).unwrap();
+        assert!(installed_uninstaller(&dir.join("atlas.exe")).is_none());
+    }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!("atlas-test-{name}-{}", std::process::id()));
