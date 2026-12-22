@@ -23,10 +23,14 @@ import {
 } from "@/platform/runtime";
 import { recordActivity } from "@/app/activityLog";
 import {
+  loadFileDragEnabled,
+  saveFileDragEnabled,
   clearLastProjectPath,
   loadLastProjectPath,
   saveLastProjectPath,
 } from "@/platform/projectStorage";
+
+import { setFileDragEnabled } from "@/platform/desktopService";
 
 export type AnalysisStatus = "idle" | "restoring" | "analyzing" | "ready" | "error";
 
@@ -37,6 +41,8 @@ interface ProjectState {
   stage: EngineStage | null;
   error: string | null;
   desktop: boolean;
+  fileDragEnabled: boolean;
+  updateFileDragEnabled: (enabled: boolean) => Promise<void>;
   lastAnalyzedAt: Date | null;
   chooseProject: () => Promise<void>;
   openProject: (path: string) => Promise<void>;
@@ -63,6 +69,22 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [lastAnalyzedAt, setLastAnalyzedAt] = useState<Date | null>(null);
 
   const desktop = useMemo(() => isDesktopRuntime(), []);
+  const [fileDragEnabled, setDragEnabled] = useState(false);
+  const updateFileDragEnabled = useCallback(async (enabled: boolean) => {
+    await setFileDragEnabled(enabled);
+    try { await saveFileDragEnabled(enabled); }
+    catch (error) { await setFileDragEnabled(false); setDragEnabled(false); throw error; }
+    setDragEnabled(enabled);
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    if (desktop) void loadFileDragEnabled().then(async (enabled) => {
+      if (cancelled) return;
+      await setFileDragEnabled(enabled);
+      if (!cancelled) setDragEnabled(enabled);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [desktop]);
   const runId = useRef(0);
   const contextRef = useRef<ProjectContext | null>(null);
 
@@ -218,6 +240,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       stage,
       error,
       desktop,
+      fileDragEnabled,
+      updateFileDragEnabled,
       lastAnalyzedAt,
       chooseProject,
       openProject,
@@ -233,6 +257,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       stage,
       error,
       desktop,
+      fileDragEnabled,
+      updateFileDragEnabled,
       lastAnalyzedAt,
       chooseProject,
       openProject,

@@ -156,11 +156,11 @@ export default function IntelligencePane({
           />
         </div>
         <span className="text-xs text-muted-foreground">
-          {intelligence?.nodes.length ?? 0} JS/TS files · {intelligence?.edges.length ?? 0}{" "}
+          {intelligence?.nodes.length ?? 0} supported source files · {intelligence?.edges.length ?? 0}{" "}
           connections
         </span>
         <span className="text-xs text-muted-foreground">
-          {intelligence?.unsupportedFiles ?? 0} other-language files ·{" "}
+          {intelligence?.unsupportedFiles ?? 0} unsupported source files ·{" "}
           {intelligence?.issues.length ?? 0} analysis gaps
         </span>
       </div>
@@ -183,7 +183,7 @@ export default function IntelligencePane({
           <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted-foreground">
             {fullStructure
               ? "All scanned folders start expanded. Lines show which folder contains each item, not code dependencies. Click folders to collapse or expand them. Search only dims items; generated and excluded folders are outside the scan."
-              : "Arrows point from a JS/TS file to the file it imports. Select a file to highlight its imports, importers and potential downstream impact. Drag the background to pan; use zoom controls to inspect connections. Search dims nonmatching files without removing them."}
+              : "Arrows point from a supported source file to the file it imports. Select a file to highlight its imports, importers and potential downstream impact. Drag the background to pan; use zoom controls to inspect connections. Search dims nonmatching files without removing them."}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Horizontal wraps large branches across the width; Vertical follows levels from top to
@@ -197,7 +197,7 @@ export default function IntelligencePane({
           Before changing a file, use Core components to find shared code and select it to see which
           files depend on it. When cleaning up, review Potential orphans as candidates to
           investigate — not a safe-to-delete list. The side panel shows the review scope of a
-          change, not guaranteed breakage. Only detected static JS/TS imports are covered.
+          change, not guaranteed breakage. Coverage: JS/TS imports, Python static imports (project root and src), and CSS/SCSS import/use/forward. Runtime imports, custom Python search paths and other languages remain gaps; a missing connection never proves a file is unused.
         </p>
       )}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_280px] max-lg:grid-cols-[minmax(0,1fr)_240px]">

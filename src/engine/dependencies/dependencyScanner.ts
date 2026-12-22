@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { EXTRA_SOURCE, localImports } from "./languageImports";
 import type { ProjectFileSystem } from "@/platform/projectFileSystem";
 import type { ProjectInfo } from "../scanner/types";
 import { countLines, languageOf } from "@/app/dashboardInsights";
@@ -125,7 +126,7 @@ export async function scanCodeIntelligence(
     configs.find((config) => path.startsWith(`${config.directory}/`))?.options ?? defaults;
   const caches = new Map<ts.CompilerOptions, ts.ModuleResolutionCache>();
   const internal = project.files
-    .filter((file) => JS_SOURCE.test(file.path))
+    .filter((file) => JS_SOURCE.test(file.path) || EXTRA_SOURCE.test(file.path))
     .map((file) => normalizePath(file.path));
   const internalSet = new Set(internal);
   const edges = new Map<string, DependencyEdge>();
@@ -149,7 +150,15 @@ export async function scanCodeIntelligence(
       }
       // Never capture an accumulator before awaiting: addition is synchronous.
       linesOfCode += countLines(text);
-      if (internalSet.has(path)) {
+      if (internalSet.has(path) && !JS_SOURCE.test(path)) {
+        const extracted = localImports(path, text, root);
+        if (extracted.dynamic) issues.push({ path, specifier: "computed import", kind: "dynamic" });
+        for (const imported of extracted.imports) {
+          const target = imported.candidates.find((candidate) => internalSet.has(candidate));
+          if (target && target !== path) edges.set(`${path}\0${target}`, { source: path, target });
+          else if (!target && imported.required) issues.push({ path, specifier: imported.specifier, kind: "unresolved" });
+        }
+      } else if (internalSet.has(path)) {
         const imports = extractImports(path, text);
         if (imports.dynamic) issues.push({ path, specifier: "computed import", kind: "dynamic" });
         const options = optionsFor(path);
@@ -200,7 +209,7 @@ export async function scanCodeIntelligence(
       path,
       incoming: incoming.get(path) ?? 0,
       outgoing: outgoing.get(path) ?? 0,
-      entryPoint: isEntry(path),
+      entryPoint: isEntry(path) || /(?:^|\/)(?:__main__|__init__|manage|app|main)\.py$|(?:^|\/)test_[^/]+\.py$|\.(?:css|scss)$/i.test(path),
     })),
     edges: sortedEdges,
     issues: issues.sort(

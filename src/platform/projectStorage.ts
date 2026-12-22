@@ -60,3 +60,17 @@ export async function clearLastProjectPath(): Promise<void> {
     /* persistence is best-effort */
   }
 }
+
+
+/** Desktop preference only: preview never pretends to provide filesystem operations. */
+export async function loadFileDragEnabled(): Promise<boolean> {
+  if (!isDesktopRuntime()) return false;
+  try { return (await (await getStore()).get<boolean>("atlas.fileDragEnabled")) === true; }
+  catch { return false; }
+}
+export async function saveFileDragEnabled(enabled: boolean): Promise<void> {
+  if (!isDesktopRuntime()) throw new Error("File transfers require the desktop app.");
+  const store = await getStore();
+  await store.set("atlas.fileDragEnabled", enabled);
+  await store.save();
+}
