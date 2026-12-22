@@ -406,7 +406,10 @@ async fn git_status(path: String) -> Result<GitOutput, String> {
 async fn git_log(path: String, limit: u32) -> Result<String, String> {
     blocking_task(move || {
         let count = format!("-n{}", limit.clamp(1, 50));
-        match run_git(&["log", &count, "--pretty=format:%H%x1f%an%x1f%at%x1f%s"], Some(&path)) {
+        match run_git(
+            &["log", &count, "--pretty=format:%H%x1f%an%x1f%at%x1f%s"],
+            Some(&path),
+        ) {
             Ok(output) => Ok(output.stdout),
             // Empty repositories have no commits yet.
             Err(_) => Ok(String::new()),
@@ -532,7 +535,9 @@ async fn git_pull(path: String) -> Result<String, String> {
 #[tauri::command]
 fn set_graph_fullscreen(window: tauri::WebviewWindow, fullscreen: bool) -> Result<bool, String> {
     let previous = window.is_fullscreen().map_err(|error| error.to_string())?;
-    window.set_fullscreen(fullscreen).map_err(|error| error.to_string())?;
+    window
+        .set_fullscreen(fullscreen)
+        .map_err(|error| error.to_string())?;
     Ok(previous)
 }
 
@@ -548,14 +553,22 @@ struct UninstallAvailability {
 fn installed_uninstaller(executable: &Path) -> Option<std::path::PathBuf> {
     let candidate = executable.parent()?.join("uninstall.exe");
     let metadata = fs::symlink_metadata(&candidate).ok()?;
-    if metadata.file_type().is_file() { Some(candidate) } else { None }
+    if metadata.file_type().is_file() {
+        Some(candidate)
+    } else {
+        None
+    }
 }
 
 #[tauri::command]
 fn uninstall_availability() -> UninstallAvailability {
     #[cfg(all(target_os = "windows", not(debug_assertions)))]
     {
-        if std::env::current_exe().ok().and_then(|exe| installed_uninstaller(&exe)).is_some() {
+        if std::env::current_exe()
+            .ok()
+            .and_then(|exe| installed_uninstaller(&exe))
+            .is_some()
+        {
             return UninstallAvailability { available: true, explanation: "Opens the installed Windows uninstaller and closes Atlas. Review the uninstaller's choices before continuing. Atlas does not delete your project folders.".into() };
         }
     }
@@ -568,7 +581,10 @@ fn uninstall_availability() -> UninstallAvailability {
     } else {
         "Remove Atlas through your operating system's application manager. In-app uninstall is available for installed Windows setup versions."
     };
-    UninstallAvailability { available: false, explanation: explanation.into() }
+    UninstallAvailability {
+        available: false,
+        explanation: explanation.into(),
+    }
 }
 
 #[tauri::command]
@@ -577,11 +593,15 @@ async fn uninstall_application(_app: tauri::AppHandle) -> Result<(), String> {
     {
         blocking_task(|| {
             let executable = std::env::current_exe().map_err(|error| error.to_string())?;
-            let uninstaller = installed_uninstaller(&executable).ok_or("No installed Windows uninstaller was found.")?;
+            let uninstaller = installed_uninstaller(&executable)
+                .ok_or("No installed Windows uninstaller was found.")?;
             // Interactive, never silent. Exit only after a successful process launch.
-            std::process::Command::new(uninstaller).spawn().map_err(|error| format!("Could not start the uninstaller: {error}"))?;
+            std::process::Command::new(uninstaller)
+                .spawn()
+                .map_err(|error| format!("Could not start the uninstaller: {error}"))?;
             Ok(())
-        }).await?;
+        })
+        .await?;
         _app.exit(0);
         return Ok(());
     }
@@ -630,7 +650,10 @@ mod tests {
         assert!(installed_uninstaller(&executable).is_none());
         fs::remove_dir(dir.join("uninstall.exe")).unwrap();
         fs::write(dir.join("uninstall.exe"), "test only; never executed").unwrap();
-        assert_eq!(installed_uninstaller(&executable), Some(dir.join("uninstall.exe")));
+        assert_eq!(
+            installed_uninstaller(&executable),
+            Some(dir.join("uninstall.exe"))
+        );
     }
 
     #[cfg(unix)]
