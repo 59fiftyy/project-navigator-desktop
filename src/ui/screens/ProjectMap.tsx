@@ -11,6 +11,18 @@ import {
 import { toast } from "sonner";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
+import { useFileTransfers } from "./useFileTransfers";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { useProject } from "@/app/projectStore";
 import { relativePath } from "@/app/projectInsights";
 import { openPath, revealInFileManager } from "@/platform/desktopService";
@@ -126,6 +138,9 @@ const TreeRowButton = memo(function TreeRowButton({
   isExpanded,
   onActivate,
   onContextTarget,
+  onDragStart,
+  canDrag,
+  isDropTarget,
 }: {
   node: ProjectNode;
   depth: number;
@@ -133,6 +148,9 @@ const TreeRowButton = memo(function TreeRowButton({
   isExpanded: boolean;
   onActivate: (node: ProjectNode) => void;
   onContextTarget: (node: ProjectNode) => void;
+  onDragStart: (event: ReactPointerEvent, node: ProjectNode) => void;
+  canDrag: boolean;
+  isDropTarget: boolean;
 }) {
   const isDirectory = node.type === "directory";
 
@@ -141,9 +159,15 @@ const TreeRowButton = memo(function TreeRowButton({
       type="button"
       onClick={() => onActivate(node)}
       onContextMenu={() => onContextTarget(node)}
+      onPointerDown={(event) => onDragStart(event, node)}
+      data-drop-folder={isDirectory ? node.path : undefined}
+      data-testid={`map-item-${node.path}`}
+      onDragStart={(event) => event.preventDefault()}
       className={cn(
         "flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-sm",
         "transition-colors",
+        canDrag && "select-none touch-none",
+        isDropTarget && "ring-2 ring-signal bg-selected",
         isSelected
           ? "bg-selected text-foreground"
           : "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -179,13 +203,27 @@ function countFiles(node: ProjectNode): number {
   return node.children.reduce((total, child) => total + countFiles(child), 0);
 }
 
-export function ProjectMap({ target }: { target?: MapTarget | undefined }) {
-  const { context } = useProject();
+export function ProjectMap({
+  target,
+  active = true,
+}: {
+  target?: MapTarget | undefined;
+  active?: boolean;
+}) {
+  const { context, desktop, fileDragEnabled, reanalyze } = useProject();
   const [view, setView] = useState<MapView>("tree");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ProjectNode | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const transfers = useFileTransfers({
+    root: context?.project.path,
+    enabled: desktop && fileDragEnabled,
+    active: active && view === "tree",
+    container: scrollRef,
+    refresh: reanalyze,
+  });
+  const { consumeClick } = transfers;
 
   // Strings captured when the context menu opens, so the copy actions never
   // read from a node that has since been unmounted or replaced.
@@ -278,6 +316,7 @@ export function ProjectMap({ target }: { target?: MapTarget | undefined }) {
 
   const activate = useCallback(
     (node: ProjectNode) => {
+      if (consumeClick()) return;
       setSelected(node);
 
       if (node.type === "directory" && !normalizedQuery) {
@@ -294,7 +333,7 @@ export function ProjectMap({ target }: { target?: MapTarget | undefined }) {
         });
       }
     },
-    [normalizedQuery],
+    [normalizedQuery, consumeClick],
   );
 
   const setContextTarget = useCallback((node: ProjectNode) => {
@@ -394,6 +433,11 @@ export function ProjectMap({ target }: { target?: MapTarget | undefined }) {
                 className="pl-9"
               />
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {fileDragEnabled
+                ? "Drag onto a folder to move. Drop external files onto a folder to copy. Confirmation required; Esc cancels a drag."
+                : "File transfers are off. Enable file drag & drop in Settings to move or import items."}
+            </p>
           </div>
 
           <div
@@ -426,6 +470,9 @@ export function ProjectMap({ target }: { target?: MapTarget | undefined }) {
                           isExpanded={normalizedQuery.length > 0 || expanded.has(row.node.path)}
                           onActivate={activate}
                           onContextTarget={setContextTarget}
+                          onDragStart={transfers.start}
+                          canDrag={desktop && fileDragEnabled && row.node.path !== sortedRoot.path}
+                          isDropTarget={transfers.hovered === row.node.path}
                         />
                       </div>
                     );
@@ -448,6 +495,20 @@ export function ProjectMap({ target }: { target?: MapTarget | undefined }) {
                   Copy path
                 </ContextMenuItem>
 
+                <ContextMenuItem
+                  disabled={
+                    !fileDragEnabled ||
+                    !menuTarget ||
+                    menuTarget.path === sortedRoot.path ||
+                    transfers.busy
+                  }
+                  onSelect={() => {
+                    const path = menuTarget?.path;
+                    if (path) requestAnimationFrame(() => void transfers.chooseDestination(path));
+                  }}
+                >
+                  Move to folder…
+                </ContextMenuItem>
                 <ContextMenuSeparator />
 
                 <ContextMenuItem
@@ -512,6 +573,50 @@ export function ProjectMap({ target }: { target?: MapTarget | undefined }) {
           )}
         </aside>
       </div>
+      <AlertDialog
+        open={Boolean(transfers.pending)}
+        onOpenChange={(open) => {
+          if (!open && !transfers.busy) transfers.setPending(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {transfers.pending?.copy ? "Copy items into project?" : "Move item?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-sm text-muted-foreground">
+                <p>
+                  {transfers.pending?.copy
+                    ? "Original files stay in place."
+                    : "This changes the actual file location. Imports and references are not rewritten automatically."}{" "}
+                  Existing files will never be replaced.
+                </p>
+                <div className="max-h-48 overflow-auto break-all font-mono text-xs">
+                  {transfers.pending?.sources.map((path) => (
+                    <p key={path}>{path}</p>
+                  ))}
+                </div>
+                <p className="break-all">Destination: {transfers.pending?.destination}</p>
+                <p>Atlas will re-analyze the project after the transfer.</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={transfers.busy}>Cancel</AlertDialogCancel>
+            <Button
+              disabled={transfers.busy || !fileDragEnabled}
+              onClick={() => void transfers.confirm()}
+            >
+              {transfers.busy
+                ? "Transferring…"
+                : transfers.pending?.copy
+                  ? "Copy items"
+                  : "Move item"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {view !== "tree" ? (
         <Suspense
           fallback={<p className="p-6 text-muted-foreground">Loading code intelligence…</p>}

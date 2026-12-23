@@ -13,16 +13,24 @@ const normalize = (path: string) => {
 
 /** Mask comments/strings while retaining line boundaries (including triple-quoted Python). */
 function pythonCode(text: string): string {
-  return text.replace(/#[^\n]*|(?:[rubf]{0,2})(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/gi,
-    (match) => match.replace(/[^\n]/g, " "));
+  return text.replace(
+    /#[^\n]*|(?:[rubf]{0,2})(?:"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')/gi,
+    (match) => match.replace(/[^\n]/g, " "),
+  );
 }
 
-export function localImports(path: string, text: string, root: string): { imports: LocalImport[]; dynamic: boolean } {
+export function localImports(
+  path: string,
+  text: string,
+  root: string,
+): { imports: LocalImport[]; dynamic: boolean } {
   const imports: LocalImport[] = [];
   if (/\.py$/i.test(path)) {
     const code = pythonCode(text).replace(/\\\r?\n/g, " ");
     // Parenthesized import lists can span lines.
-    const statements = code.replace(/\([^()]*\)/g, (value) => value.replace(/\n/g, " ")).split(/[\n;]/);
+    const statements = code
+      .replace(/\([^()]*\)/g, (value) => value.replace(/\n/g, " "))
+      .split(/[\n;]/);
     const pythonCandidates = (name: string): string[] => {
       const dots = /^\.+/.exec(name)?.[0].length ?? 0;
       let base = parent(path);
@@ -34,7 +42,12 @@ export function localImports(path: string, text: string, root: string): { import
         return [`${full}.py`, `${full}/__init__.py`];
       });
     };
-    const add = (name: string) => imports.push({ specifier: name, candidates: pythonCandidates(name), required: name.startsWith(".") });
+    const add = (name: string, required = name.startsWith(".")) =>
+      imports.push({
+        specifier: name,
+        candidates: pythonCandidates(name),
+        required,
+      });
     for (const statement of statements) {
       const from = /^\s*from\s+([.\w]+)\s+import\s+(.+)$/.exec(statement);
       if (from) {
@@ -42,7 +55,7 @@ export function localImports(path: string, text: string, root: string): { import
         if (!/^\.+$/.test(base)) add(base);
         for (const item of (from[2] ?? "").replace(/[()]/g, "").split(",")) {
           const name = /^\s*(\w+)/.exec(item)?.[1];
-          if (name) add(`${base}${base.endsWith(".") ? "" : "."}${name}`);
+          if (name) add(`${base}${base.endsWith(".") ? "" : "."}${name}`, /^\.+$/.test(base));
         }
       } else {
         const direct = /^\s*import\s+(.+)$/.exec(statement);
@@ -55,29 +68,44 @@ export function localImports(path: string, text: string, root: string): { import
     return { imports, dynamic: /\b(?:__import__|import_module)\s*\(/.test(code) };
   }
   // Only statement-position stylesheet directives, never strings or comments.
-  const code = text.replace(/\/\*[\s\S]*?\*\//g, " ");
-  const tokens = code.match(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^"']+/g) ?? [];
+  const tokens =
+    text.match(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[;{}]|[^"'{};/]+|./g) ?? [];
   let statement = "";
   const directives: string[] = [];
   for (const token of tokens) {
-    statement += token;
-    if (/^["']/.test(token)) continue;
-    const chunks = statement.split(/([;{}])/);
-    statement = chunks.pop() ?? "";
-    for (let i = 0; i < chunks.length; i += 2) directives.push(chunks[i] ?? "");
+    if (token.startsWith("/*")) continue;
+    if (/^[;{}]$/.test(token)) {
+      directives.push(statement);
+      statement = "";
+    } else statement += token;
   }
   directives.push(statement);
   let dynamic = false;
   for (const directive of directives) {
     if (!/^\s*@(import|use|forward)\b/.test(directive)) continue;
-    if (/#\{|\$/.test(directive)) { dynamic = true; continue; }
-    for (const match of directive.matchAll(/(?:url\(\s*)?["']([^"']+)["']/g)) {
-      const name = match[1] ?? "";
+    if (/#\{|\$/.test(directive)) {
+      dynamic = true;
+      continue;
+    }
+    for (const match of directive.matchAll(/["']([^"']+)["']|url\(\s*([^\s)"']+)\s*\)/g)) {
+      const name = match[1] ?? match[2] ?? "";
       if (/^(?:[a-z][\w+.-]*:|\/\/|~)/i.test(name)) continue;
       const base = normalize(`${parent(path)}/${name}`);
       const dir = parent(base);
       const file = base.slice(base.lastIndexOf("/") + 1);
-      imports.push({ specifier: name, required: true, candidates: [base, `${base}.scss`, `${base}.css`, `${dir}/_${file}`, `${dir}/_${file}.scss`, `${base}/_index.scss`, `${base}/index.scss`] });
+      imports.push({
+        specifier: name,
+        required: true,
+        candidates: [
+          base,
+          `${base}.scss`,
+          `${base}.css`,
+          `${dir}/_${file}`,
+          `${dir}/_${file}.scss`,
+          `${base}/_index.scss`,
+          `${base}/index.scss`,
+        ],
+      });
     }
   }
   return { imports, dynamic };

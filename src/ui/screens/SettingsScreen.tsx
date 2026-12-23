@@ -38,8 +38,17 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 export function SettingsScreen() {
-  const { fileDragEnabled, updateFileDragEnabled, context, projectPath, desktop, lastAnalyzedAt, chooseProject, reanalyze, clearProject } =
-    useProject();
+  const {
+    fileDragEnabled,
+    updateFileDragEnabled,
+    context,
+    projectPath,
+    desktop,
+    lastAnalyzedAt,
+    chooseProject,
+    reanalyze,
+    clearProject,
+  } = useProject();
   const [installation, setInstallation] = useState<UninstallAvailability | null>(null);
   const [savingDrag, setSavingDrag] = useState(false);
   const [uninstalling, setUninstalling] = useState(false);
@@ -87,17 +96,37 @@ export function SettingsScreen() {
 
       <div className="max-w-2xl space-y-5 px-8 py-6">
         <Card className="gap-3 py-5">
-          <CardHeader className="px-5"><CardTitle className="text-sm font-medium">Project Map file transfers</CardTitle></CardHeader>
+          <CardHeader className="px-5">
+            <CardTitle className="text-sm font-medium">Project Map file transfers</CardTitle>
+          </CardHeader>
           <CardContent className="space-y-3 px-5">
             <div className="flex items-center justify-between gap-4">
-              <label htmlFor="file-drag" className="text-sm">Enable file drag &amp; drop in Project Map</label>
-              <Switch id="file-drag" checked={fileDragEnabled} disabled={!desktop || savingDrag} onCheckedChange={(enabled) => {
-                setSavingDrag(true);
-                void updateFileDragEnabled(enabled).catch(() => toast.error("Could not save file transfer settings. Transfers are disabled.")).finally(() => setSavingDrag(false));
-              }} />
+              <label htmlFor="file-drag" className="text-sm">
+                Enable file drag &amp; drop in Project Map
+              </label>
+              <Switch
+                id="file-drag"
+                checked={fileDragEnabled}
+                disabled={!desktop || savingDrag}
+                onCheckedChange={(enabled) => {
+                  setSavingDrag(true);
+                  void updateFileDragEnabled(enabled)
+                    .catch(() =>
+                      toast.error("Could not save file transfer settings. Transfers are disabled."),
+                    )
+                    .finally(() => setSavingDrag(false));
+                }}
+              />
             </div>
-            <p className="text-xs leading-relaxed text-muted-foreground">Off by default. Drag an item onto a folder in File Tree to move it. Drop external items onto a folder to copy them into the project. Every transfer asks for confirmation and never replaces existing files. Use Move to folder to choose a destination outside the project. Moves between disks may be refused safely.</p>
-            {!desktop ? <p className="text-xs text-muted-foreground">Available only in the desktop app.</p> : null}
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Off by default. Drag an item onto a folder in File Tree to move it. Drop external
+              items onto a folder to copy them into the project. Every transfer asks for
+              confirmation and never replaces existing files. Use Move to folder to choose a
+              destination outside the project. Moves between disks may be refused safely.
+            </p>
+            {!desktop ? (
+              <p className="text-xs text-muted-foreground">Available only in the desktop app.</p>
+            ) : null}
           </CardContent>
         </Card>
         <Card className="gap-3 py-5">

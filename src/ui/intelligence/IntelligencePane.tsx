@@ -156,8 +156,8 @@ export default function IntelligencePane({
           />
         </div>
         <span className="text-xs text-muted-foreground">
-          {intelligence?.nodes.length ?? 0} supported source files · {intelligence?.edges.length ?? 0}{" "}
-          connections
+          {intelligence?.nodes.length ?? 0} supported source files ·{" "}
+          {intelligence?.edges.length ?? 0} connections
         </span>
         <span className="text-xs text-muted-foreground">
           {intelligence?.unsupportedFiles ?? 0} unsupported source files ·{" "}
@@ -197,7 +197,9 @@ export default function IntelligencePane({
           Before changing a file, use Core components to find shared code and select it to see which
           files depend on it. When cleaning up, review Potential orphans as candidates to
           investigate — not a safe-to-delete list. The side panel shows the review scope of a
-          change, not guaranteed breakage. Coverage: JS/TS imports, Python static imports (project root and src), and CSS/SCSS import/use/forward. Runtime imports, custom Python search paths and other languages remain gaps; a missing connection never proves a file is unused.
+          change, not guaranteed breakage. Coverage: JS/TS imports, Python static imports (project
+          root and src), and CSS/SCSS import/use/forward. Runtime imports, custom Python search
+          paths and other languages remain gaps; a missing connection never proves a file is unused.
         </p>
       )}
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_280px] max-lg:grid-cols-[minmax(0,1fr)_240px]">

@@ -156,7 +156,8 @@ export async function scanCodeIntelligence(
         for (const imported of extracted.imports) {
           const target = imported.candidates.find((candidate) => internalSet.has(candidate));
           if (target && target !== path) edges.set(`${path}\0${target}`, { source: path, target });
-          else if (!target && imported.required) issues.push({ path, specifier: imported.specifier, kind: "unresolved" });
+          else if (!target && imported.required)
+            issues.push({ path, specifier: imported.specifier, kind: "unresolved" });
         }
       } else if (internalSet.has(path)) {
         const imports = extractImports(path, text);
@@ -175,7 +176,15 @@ export async function scanCodeIntelligence(
             host,
             cache,
           ).resolvedModule;
-          const target = resolved ? normalizePath(resolved.resolvedFileName) : undefined;
+          const styleTarget =
+            specifier.startsWith(".") && /\.(?:css|scss)$/i.test(specifier)
+              ? normalizePath(`${path.slice(0, path.lastIndexOf("/"))}/${specifier}`)
+              : undefined;
+          const target = resolved
+            ? normalizePath(resolved.resolvedFileName)
+            : styleTarget && internalSet.has(styleTarget)
+              ? styleTarget
+              : undefined;
           if (target && internalSet.has(target))
             edges.set(`${path}\0${target}`, { source: path, target });
           else if (
@@ -209,7 +218,11 @@ export async function scanCodeIntelligence(
       path,
       incoming: incoming.get(path) ?? 0,
       outgoing: outgoing.get(path) ?? 0,
-      entryPoint: isEntry(path) || /(?:^|\/)(?:__main__|__init__|manage|app|main)\.py$|(?:^|\/)test_[^/]+\.py$|\.(?:css|scss)$/i.test(path),
+      entryPoint:
+        isEntry(path) ||
+        /(?:^|\/)(?:__main__|__init__|manage|app|main)\.py$|(?:^|\/)test_[^/]+\.py$|\.(?:css|scss)$/i.test(
+          path,
+        ),
     })),
     edges: sortedEdges,
     issues: issues.sort(

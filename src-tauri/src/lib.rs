@@ -155,8 +155,16 @@ fn set_file_drag_enabled(enabled: bool) {
 }
 
 #[tauri::command]
-async fn transfer_project_items(root: String, sources: Vec<String>, destination: String, copy: bool) -> Result<(), String> {
-    blocking_task(move || file_operations::transfer(Path::new(&root), &sources, Path::new(&destination), copy)).await
+async fn transfer_project_items(
+    root: String,
+    sources: Vec<String>,
+    destination: String,
+    copy: bool,
+) -> Result<(), String> {
+    blocking_task(move || {
+        file_operations::transfer(Path::new(&root), &sources, Path::new(&destination), copy)
+    })
+    .await
 }
 
 /// Shows `path` in the operating system's file manager, off the main thread.

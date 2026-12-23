@@ -129,32 +129,66 @@ import(variable);
   });
   it("resolves Python packages, aliases, relative and multiline imports without comments or strings", async () => {
     const { project, fs } = fixture({
-      "/p/src/pkg/main.py": "from . import helper\nfrom pkg import (\n helper as h,\n)\nimport pkg.util as u, os\n# import fake\nx = 'import fake'\n\"\"\"import fake\"\"\"",
+      "/p/src/pkg/main.py":
+        'from . import helper\nfrom pkg import (\n helper as h,\n)\nimport pkg.util as u, os\n# import fake\nx = \'import fake\'\n"""import fake"""',
       "/p/src/pkg/__init__.py": "",
       "/p/src/pkg/helper.py": "",
       "/p/src/pkg/util.py": "",
       "/p/fake.py": "",
     });
     const result = await scanCodeIntelligence(project, fs);
-    expect(result.edges.map(e => e.target)).toEqual(["/p/src/pkg/__init__.py", "/p/src/pkg/helper.py", "/p/src/pkg/util.py"]);
+    expect(result.edges.map((e) => e.target)).toEqual([
+      "/p/src/pkg/__init__.py",
+      "/p/src/pkg/helper.py",
+      "/p/src/pkg/util.py",
+    ]);
     expect(result.issues).toEqual([]);
   });
   it("resolves CSS and SCSS local directives and partials, ignoring URLs and comments", async () => {
     const { project, fs } = fixture({
-      "/p/main.scss": '@use "colors"; @forward "base"; @import "theme.css"; /* @use "fake"; */ @import url("https://example.org/x.css"); .x { content: "@use fake"; }',
-      "/p/_colors.scss": "", "/p/_base.scss": "", "/p/theme.css": "", "/p/fake.scss": "",
+      "/p/main.scss":
+        '@use "colors"; @forward "base"; @import "theme.css"; /* @use "fake"; */ @import url("https://example.org/x.css"); .x { content: "@use fake"; }',
+      "/p/_colors.scss": "",
+      "/p/_base.scss": "",
+      "/p/theme.css": "",
+      "/p/fake.scss": "",
     });
     const result = await scanCodeIntelligence(project, fs);
-    expect(result.edges.map(e => e.target)).toEqual(["/p/_base.scss", "/p/_colors.scss", "/p/theme.css"]);
+    expect(result.edges.map((e) => e.target)).toEqual([
+      "/p/_base.scss",
+      "/p/_colors.scss",
+      "/p/theme.css",
+    ]);
     expect(result.issues).toEqual([]);
   });
   it("keeps dynamic imports, unresolved relative imports and unsupported languages explicit", async () => {
-    const { project, fs } = fixture({ "/p/main.py": "from .missing import value\n__import__(name)", "/p/main.scss": '@use "missing"; @use "#{name}";', "/p/main.go": "package main" });
+    const { project, fs } = fixture({
+      "/p/main.py": "from .missing import value\n__import__(name)",
+      "/p/main.scss": '@use "missing"; @use "#{name}";',
+      "/p/main.go": "package main",
+    });
     const result = await scanCodeIntelligence(project, fs);
     expect(result.unsupportedFiles).toBe(1);
-    expect(result.issues.filter(i => i.kind === "dynamic")).toHaveLength(2);
-    expect(result.issues.some(i => i.kind === "unresolved" && i.path === "/p/main.py")).toBe(true);
-    expect(result.nodes.map(n => n.path)).toEqual(["/p/main.py", "/p/main.scss"]);
+    expect(result.issues.filter((i) => i.kind === "dynamic")).toHaveLength(2);
+    expect(result.issues.some((i) => i.kind === "unresolved" && i.path === "/p/main.py")).toBe(
+      true,
+    );
+    expect(result.nodes.map((n) => n.path)).toEqual(["/p/main.py", "/p/main.scss"]);
   });
-
+  it("connects JS stylesheet imports and avoids unresolved Python symbol false positives", async () => {
+    const { project, fs } = fixture({
+      "/p/main.ts": "import './theme.css';",
+      "/p/theme.css": "@import url(base.css);",
+      "/p/base.css": "",
+      "/p/main.py": "from .util import value",
+      "/p/util.py": "value = 1",
+    });
+    const result = await scanCodeIntelligence(project, fs);
+    expect(result.edges).toEqual([
+      { source: "/p/main.py", target: "/p/util.py" },
+      { source: "/p/main.ts", target: "/p/theme.css" },
+      { source: "/p/theme.css", target: "/p/base.css" },
+    ]);
+    expect(result.issues).toEqual([]);
+  });
 });

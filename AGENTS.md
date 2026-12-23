@@ -14,7 +14,8 @@
 - The app shell is TopBar + Sidebar + keep-alive panes + StatusBar in `App.tsx`; screens never own global chrome, so navigation keeps each screen's state.
 - Pure product rules (doc ordering/paths, brief, theme default) are covered by Vitest tests in `src/app/*.test.ts`; run `bunx vitest run`.
 - Code intelligence runs only in the canonical full engine pipeline through ProjectFileSystem; documentation refresh preserves its snapshot to avoid repeated source reads.
-- Dependency extraction uses the TypeScript parser and resolver for JS/TS and analyzed-project configuration; other languages and computed imports remain explicit coverage gaps, never definitive unused-code claims.
+- Dependency extraction uses the TypeScript parser/resolver for JS/TS and conservative static Python/CSS/SCSS adapters; runtime imports, custom Python paths and other languages remain explicit gaps, never definitive unused-code claims.
+- Project Map uses pointer gestures for internal moves and Tauri native drop events for external copies so Windows native drops remain enabled; native transfers enforce opt-in, no-clobber moves/copies and symlink refusal, then refresh through the canonical engine.
 - Dependency graph layout runs in a dedicated worker with Dagre; React Flow renders visible elements and the complete file tree remains independently virtualized to keep large projects usable.
 - Full structure graphs use the scanned ProjectNode tree and linear hierarchy layout in a worker, keeping containment distinct from dependency analysis and retaining every scanned file.
 - Documentation deletion goes through ProjectFileSystem to a single-file native command and incremental documentation refresh, never a recursive delete or full analysis.

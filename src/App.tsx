@@ -108,7 +108,7 @@ function Shell() {
             />
           </Pane>
           <Pane active={section === "map"} mounted={mounted.has("map")}>
-            <ProjectMap target={mapTarget} />
+            <ProjectMap target={mapTarget} active={section === "map"} />
           </Pane>
           <Pane active={section === "docs"} mounted={mounted.has("docs")}>
             <DocumentationScreen />

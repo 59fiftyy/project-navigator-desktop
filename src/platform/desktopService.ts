@@ -39,10 +39,14 @@ export async function uninstallApplication(): Promise<void> {
   await invokeDesktop("uninstall_application", {});
 }
 
-
 export async function setFileDragEnabled(enabled: boolean): Promise<void> {
   await invokeDesktop("set_file_drag_enabled", { enabled });
 }
-export async function transferProjectItems(root: string, sources: string[], destination: string, copy: boolean): Promise<void> {
+export async function transferProjectItems(
+  root: string,
+  sources: string[],
+  destination: string,
+  copy: boolean,
+): Promise<void> {
   await invokeDesktop("transfer_project_items", { root, sources, destination, copy });
 }

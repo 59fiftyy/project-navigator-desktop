@@ -72,18 +72,28 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [fileDragEnabled, setDragEnabled] = useState(false);
   const updateFileDragEnabled = useCallback(async (enabled: boolean) => {
     await setFileDragEnabled(enabled);
-    try { await saveFileDragEnabled(enabled); }
-    catch (error) { await setFileDragEnabled(false); setDragEnabled(false); throw error; }
+    try {
+      await saveFileDragEnabled(enabled);
+    } catch (error) {
+      await setFileDragEnabled(false);
+      setDragEnabled(false);
+      throw error;
+    }
     setDragEnabled(enabled);
   }, []);
   useEffect(() => {
     let cancelled = false;
-    if (desktop) void loadFileDragEnabled().then(async (enabled) => {
-      if (cancelled) return;
-      await setFileDragEnabled(enabled);
-      if (!cancelled) setDragEnabled(enabled);
-    }).catch(() => {});
-    return () => { cancelled = true; };
+    if (desktop)
+      void loadFileDragEnabled()
+        .then(async (enabled) => {
+          if (cancelled) return;
+          await setFileDragEnabled(enabled);
+          if (!cancelled) setDragEnabled(enabled);
+        })
+        .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [desktop]);
   const runId = useRef(0);
   const contextRef = useRef<ProjectContext | null>(null);
