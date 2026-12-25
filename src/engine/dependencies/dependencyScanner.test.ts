@@ -191,4 +191,16 @@ import(variable);
     ]);
     expect(result.issues).toEqual([]);
   });
+  it("handles SCSS comments and configured modules without inventing dynamic gaps", async () => {
+    const { project, fs } = fixture({
+      "/p/main.scss":
+        '// @use "fake";\n@use "colors" with ($accent: "blue"); // another comment\n@forward "base";',
+      "/p/_colors.scss": "",
+      "/p/_base.scss": "",
+      "/p/fake.scss": "",
+    });
+    const result = await scanCodeIntelligence(project, fs);
+    expect(result.edges.map((e) => e.target)).toEqual(["/p/_base.scss", "/p/_colors.scss"]);
+    expect(result.issues).toEqual([]);
+  });
 });

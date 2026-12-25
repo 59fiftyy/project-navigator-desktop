@@ -180,6 +180,7 @@ pub fn transfer(
 #[cfg(test)]
 mod tests {
     use super::*;
+    static SETTING_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     fn fixture(name: &str) -> PathBuf {
         let path =
             std::env::temp_dir().join(format!("atlas-transfer-{}-{name}", std::process::id()));
@@ -189,8 +190,23 @@ mod tests {
     }
     #[test]
     fn disabled_refuses_writes() {
+        let _guard = SETTING_LOCK.lock().unwrap();
+        ENABLED.store(false, Ordering::SeqCst);
         let p = fixture("disabled");
-        assert!(transfer(&p.join("project"), &[], &p.join("project/dest"), true).is_err());
+        let source = p.join("project/a");
+        fs::write(&source, "unchanged").unwrap();
+        assert_eq!(
+            transfer(
+                &p.join("project"),
+                &[source.to_string_lossy().into_owned()],
+                &p.join("project/dest"),
+                false
+            )
+            .unwrap_err(),
+            "Enable file drag & drop in Settings first."
+        );
+        assert!(source.exists());
+        assert!(!p.join("project/dest/a").exists());
         fs::remove_dir_all(p).unwrap();
     }
     #[test]
@@ -247,6 +263,51 @@ mod tests {
         assert!(plan(&root, &root.join("link"), &root.join("dest"), false).is_err());
         std::os::unix::fs::symlink(root.join("dest"), root.join("alias")).unwrap();
         assert!(plan(&root, &root.join("a"), &root.join("alias"), false).is_err());
+        fs::remove_dir_all(p).unwrap();
+    }
+    #[test]
+    fn directory_move_never_replaces_even_an_empty_folder() {
+        let p = fixture("directory-move");
+        let root = p.join("project");
+        fs::create_dir(root.join("folder")).unwrap();
+        fs::write(root.join("folder/a"), "original").unwrap();
+        fs::create_dir(root.join("dest/folder")).unwrap();
+        assert!(move_new(&root.join("folder"), &root.join("dest/folder")).is_err());
+        assert!(root.join("folder/a").exists());
+        assert!(!root.join("dest/folder/a").exists());
+        fs::remove_dir(root.join("dest/folder")).unwrap();
+        move_new(&root.join("folder"), &root.join("dest/folder")).unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("dest/folder/a")).unwrap(),
+            "original"
+        );
+        assert!(!root.join("folder").exists());
+        fs::remove_dir_all(p).unwrap();
+    }
+    #[test]
+    fn duplicate_batch_names_are_refused_before_any_write() {
+        let _guard = SETTING_LOCK.lock().unwrap();
+        let p = fixture("duplicates");
+        fs::create_dir(p.join("one")).unwrap();
+        fs::create_dir(p.join("two")).unwrap();
+        fs::write(p.join("one/a"), "one").unwrap();
+        fs::write(p.join("two/a"), "two").unwrap();
+        ENABLED.store(true, Ordering::SeqCst);
+        let result = transfer(
+            &p.join("project"),
+            &[
+                p.join("one/a").to_string_lossy().into_owned(),
+                p.join("two/a").to_string_lossy().into_owned(),
+            ],
+            &p.join("project/dest"),
+            true,
+        );
+        ENABLED.store(false, Ordering::SeqCst);
+        assert_eq!(
+            result.unwrap_err(),
+            "Two items have the same destination name. Nothing was transferred."
+        );
+        assert!(!p.join("project/dest/a").exists());
         fs::remove_dir_all(p).unwrap();
     }
 }

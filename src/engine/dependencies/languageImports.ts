@@ -68,8 +68,12 @@ export function localImports(
     return { imports, dynamic: /\b(?:__import__|import_module)\s*\(/.test(code) };
   }
   // Only statement-position stylesheet directives, never strings or comments.
+  const stylesheet = /\.scss$/i.test(path)
+    ? text.replace(/(^|[;\n{}])([ \t]*)\/\/[^\n]*/g, "$1$2")
+    : text;
   const tokens =
-    text.match(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[;{}]|[^"'{};/]+|./g) ?? [];
+    stylesheet.match(/\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[;{}]|[^"'{};/]+|./g) ??
+    [];
   let statement = "";
   const directives: string[] = [];
   for (const token of tokens) {
@@ -83,12 +87,16 @@ export function localImports(
   let dynamic = false;
   for (const directive of directives) {
     if (!/^\s*@(import|use|forward)\b/.test(directive)) continue;
-    if (/#\{|\$/.test(directive)) {
-      dynamic = true;
-      continue;
-    }
-    for (const match of directive.matchAll(/["']([^"']+)["']|url\(\s*([^\s)"']+)\s*\)/g)) {
+    const matches = [...directive.matchAll(/["']([^"']+)["']|url\(\s*([^\s)"']+)\s*\)/g)];
+    if (!matches.length && /#\{|\$/.test(directive)) dynamic = true;
+    // use/forward have exactly one module; quoted configuration values are not imports.
+    const references = /^\s*@(?:use|forward)\b/.test(directive) ? matches.slice(0, 1) : matches;
+    for (const match of references) {
       const name = match[1] ?? match[2] ?? "";
+      if (/#\{|\$/.test(name)) {
+        dynamic = true;
+        continue;
+      }
       if (/^(?:[a-z][\w+.-]*:|\/\/|~)/i.test(name)) continue;
       const base = normalize(`${parent(path)}/${name}`);
       const dir = parent(base);
